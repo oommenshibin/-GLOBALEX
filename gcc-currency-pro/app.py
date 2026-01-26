@@ -36,7 +36,7 @@ h1 {font-weight: 600; color: #1e293b;}
 """, unsafe_allow_html=True)
 
 st.markdown("# 💱GLOBALEX ")
-st.caption("GlobalEx Pro is your daily companion for 3.5 million Indian workers in Saudi Arabia, UAE, Qatar, and GCC countries. Convert GCC salaries to INR after bank fees, split restaurant bills among friends instantly, plan Dubai shopping budgets, or track live Bitcoin and Ethereum prices from Binance updating every 30 seconds. Supporting SAR, AED, KWD, QAR, OMR, CAD, USD, AUD, INR, RUB, EUR, JPY, CNY, and GBP - all rates refresh every 5 minutes with banking-grade accuracy.")
+st.caption("GlobalEx Pro is your daily companion for 3.5 million Indian workers in Saudi Arabia, UAE, Qatar, and GCC countries. Convert GCC salaries to INR after bank fees, split restaurant bills among friends instantly, plan shopping budgets, or track live Bitcoin and Ethereum prices from Binance updating every 30 seconds. Supporting SAR, AED, KWD, QAR, OMR, CAD, USD, AUD, INR, RUB, EUR, JPY, CNY, and GBP - all rates refresh every 5 minutes with banking-grade accuracy.")
 
 # === CLEAN TABS (NO SIDEBAR) ===
 tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
@@ -123,49 +123,105 @@ with tab5:
 
 # === TAB 6: CRYPTO ===
 # === TAB 6: LIVE CRYPTO TOP 5 ===
+# === TAB 6: LIVE CRYPTO WITH COINGECKO ===
 with tab6:
-    st.subheader("₿ Top 5 Crypto - LIVE Binance API")
+    st.subheader("₿ Top 5 Crypto - LIVE CoinGecko API")
     
-    # LIVE BINANCE API FUNCTION
     @st.cache_data(ttl=30)  # Updates every 30 seconds
-    def get_live_crypto():
+    def get_live_crypto_coingecko():
         try:
-            symbols = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT"]
-            prices = {}
-            for symbol in symbols:
-                url = f"https://api.binance.com/api/v3/ticker/price?symbol={symbol}"
-                response = requests.get(url, timeout=5)
-                data = response.json()
-                coin = symbol.replace("USDT", "")
-                prices[coin] = float(data["price"])
-            return prices
-        except:
-            return {"BTC": 90500, "ETH": 3110, "BNB": 883, "SOL": 134, "XRP": 2.07}
+            url = "https://api.coingecko.com/api/v3/simple/price"
+            params = {
+                "ids": "bitcoin,ethereum,binancecoin,solana,ripple",
+                "vs_currencies": "usd,inr",
+                "include_24hr_change": "true"
+            }
+            response = requests.get(url, params=params, timeout=10)
+            response.raise_for_status()
+            data = response.json()
+            
+            return {
+                "BTC": {
+                    "usd": float(data["bitcoin"]["usd"]),
+                    "inr": float(data["bitcoin"]["inr"]),
+                    "change_24h": data["bitcoin"]["usd_24h_change"]
+                },
+                "ETH": {
+                    "usd": float(data["ethereum"]["usd"]),
+                    "inr": float(data["ethereum"]["inr"]),
+                    "change_24h": data["ethereum"]["usd_24h_change"]
+                },
+                "BNB": {
+                    "usd": float(data["binancecoin"]["usd"]),
+                    "inr": float(data["binancecoin"]["inr"]),
+                    "change_24h": data["binancecoin"]["usd_24h_change"]
+                },
+                "SOL": {
+                    "usd": float(data["solana"]["usd"]),
+                    "inr": float(data["solana"]["inr"]),
+                    "change_24h": data["solana"]["usd_24h_change"]
+                },
+                "XRP": {
+                    "usd": float(data["ripple"]["usd"]),
+                    "inr": float(data["ripple"]["inr"]),
+                    "change_24h": data["ripple"]["usd_24h_change"]
+                }
+            }
+        except Exception as e:
+            st.error(f"CoinGecko API error: {str(e)}")
+            return None
     
-    # LIVE PRICES DISPLAY
-    crypto_live = get_live_crypto()
+    # Get live data
+    crypto_live = get_live_crypto_coingecko()
     
-    col1, col2, col3 = st.columns(3)
-    col1.metric("Bitcoin BTC", f"${crypto_live.get('BTC', 0):,.0f}")
-    col2.metric("Ethereum ETH", f"${crypto_live.get('ETH', 0):,.0f}")
-    col3.metric("BNB", f"${crypto_live.get('BNB', 0):,.0f}")
+    if crypto_live:
+        # Display Top 5 with USD prices and 24h change
+        col1, col2, col3 = st.columns(3)
+        col1.metric("Bitcoin BTC", f"${crypto_live['BTC']['usd']:,.0f}", 
+                   delta=f"{crypto_live['BTC']['change_24h']:.1f}%")
+        col2.metric("Ethereum ETH", f"${crypto_live['ETH']['usd']:,.0f}", 
+                   delta=f"{crypto_live['ETH']['change_24h']:.1f}%")
+        col3.metric("BNB", f"${crypto_live['BNB']['usd']:,.0f}", 
+                   delta=f"{crypto_live['BNB']['change_24h']:.1f}%")
+        
+        col1, col2, col3 = st.columns(3)
+        col1.metric("Solana SOL", f"${crypto_live['SOL']['usd']:,.0f}", 
+                   delta=f"{crypto_live['SOL']['change_24h']:.1f}%")
+        col2.metric("XRP", f"${crypto_live['XRP']['usd']:,.2f}", 
+                   delta=f"{crypto_live['XRP']['change_24h']:.1f}%")
+        col3.metric("🟢 LIVE", f"Updated {datetime.now().strftime('%H:%M:%S')}", 
+                   delta="30s refresh")
+        
+        # INR prices in smaller metrics
+        st.subheader("Live Prices in INR")
+        col1, col2, col3 = st.columns(3)
+        col1.metric("BTC ₹", f"₹{crypto_live['BTC']['inr']:,.0f}")
+        col2.metric("ETH ₹", f"₹{crypto_live['ETH']['inr']:,.0f}")
+        col3.metric("BNB ₹", f"₹{crypto_live['BNB']['inr']:,.0f}")
+        
+        col1, col2, col3 = st.columns(3)
+        col1.metric("SOL ₹", f"₹{crypto_live['SOL']['inr']:,.0f}")
+        col2.metric("XRP ₹", f"₹{crypto_live['XRP']['inr']:,.2f}")
+    else:
+        st.warning("Failed to load live crypto prices. Check your internet connection.")
     
-    col1, col2, col3 = st.columns(3)
-    col1.metric("Solana SOL", f"${crypto_live.get('SOL', 0):,.0f}")
-    col2.metric("XRP", f"${crypto_live.get('XRP', 0):,.2f}")
-    col3.metric("🟢 LIVE", f"Updated {datetime.now().strftime('%H:%M:%S')}", delta="30s refresh")
-    
-    # CONVERTER
+    # Converter section
     st.subheader("Convert → INR")
     col1, col2 = st.columns(2)
     with col1:
         amount = st.number_input("Amount", 0.0001, 10.0, 0.01, key="live_crypto_amt")
         coin = st.selectbox("Coin", ["BTC", "ETH", "BNB", "SOL", "XRP"], key="live_crypto_coin")
-    usd_price = crypto_live.get(coin, 1)
-    usd_to_inr = 83.75  # Live USD-INR
-    inr_price = usd_price * usd_to_inr
-    result = amount * inr_price
-    col2.metric(f"{amount} {coin}", f"₹{result:,.0f}", f"${usd_price:,.0f}")
+    
+    if crypto_live and coin in crypto_live:
+        usd_price = crypto_live[coin]["usd"]
+        inr_price = crypto_live[coin]["inr"]
+        result = amount * inr_price
+        col2.metric(f"{amount} {coin}", f"₹{result:,.0f}", f"${usd_price:,.0f}")
+        st.caption(f"USD→INR rate used: {inr_price/usd_price:.2f}")
+    else:
+        st.warning("Select a coin with live data available.")
+
+    st.caption("Data from CoinGecko API - Aggregated from 100+ exchanges")
 
 # === TAB 7: MONITOR ===
 with tab7:
@@ -178,3 +234,5 @@ with tab7:
 
 st.markdown("---")
 st.caption("Live Currency Converter | Developed by Shibin Oommen")
+
+
